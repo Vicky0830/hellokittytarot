@@ -1,0 +1,697 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Hello Kitty Pixel Tarot</title>
+    <style>
+        /* --- 1. 机器视觉：保持严格的粉金复古质感 --- */
+        :root {
+            --primary-pink: #F4C2C2;      /* 机身：千禧粉 */
+            --shadow-pink: #dba3a3;       /* 阴影 */
+            --gold: #D4Af37;              /* 香槟金 */
+            --gold-light: #fadd7a;        /* 金色高光 */
+            --gold-dark: #aa8c2c;         /* 金色暗部 */
+            --screen-bg: #2b2b2b;         /* 屏幕黑 */
+            --btn-red: #FF7F50;           /* 按钮红 */
+            
+            /* Kitty 配色板 */
+            --kitty-white: #FFFFFF;
+            --kitty-bow: #FF3366;
+            --kitty-nose: #FFCC00;
+            --kitty-stroke: #4A3B3B;      /* 参考图中的深褐色线条，比纯黑更柔和 */
+            
+            /* 卡牌背景色 (参考图取色) */
+            --bg-major: #BFAEE3;          /* 梦幻紫 (参考 Star/Moon/High Priestess) */
+            --bg-cups: #FFC0CB;           /* 甜蜜粉 (参考 Magician) */
+            --bg-pentacles: #FFFACD;      /* 奶油黄 (参考 Devil) */
+            --bg-wands: #E0FFFF;          /* 浅天蓝 */
+            --bg-swords: #F0FFF0;         /* 蜜瓜绿 */
+
+            --card-width: 80px;
+            --card-height: 140px;
+        }
+
+        body {
+            background-color: #FFF0F5;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            height: 100vh;
+            margin: 0;
+            font-family: 'Courier New', Courier, monospace; 
+            overflow: hidden;
+            user-select: none;
+        }
+
+        /* --- 2. 机身构造 (不变) --- */
+        .machine-body {
+            position: relative;
+            width: 380px;
+            height: 520px;
+            background: var(--primary-pink);
+            border-radius: 60px 60px 20px 20px;
+            box-shadow: 
+                inset 4px 4px 10px rgba(255,255,255,0.4),
+                inset -4px -4px 10px rgba(0,0,0,0.1),
+                0 20px 40px rgba(212, 175, 55, 0.2);
+            border: 5px solid var(--gold);
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            padding: 20px;
+            box-sizing: border-box;
+            z-index: 10;
+        }
+
+        .machine-body::before {
+            content: '';
+            position: absolute;
+            top: 10px; left: 10px; right: 10px; bottom: 10px;
+            border: 2px solid rgba(255,255,255,0.3);
+            border-radius: 50px 50px 15px 15px;
+            pointer-events: none;
+        }
+
+        /* --- 3. 顶部 Header --- */
+        .header {
+            margin-top: 10px;
+            text-align: center;
+            width: 100%;
+        }
+
+        .title {
+            font-family: 'Arial Black', sans-serif;
+            font-size: 36px;
+            line-height: 0.9;
+            text-transform: uppercase;
+            background: linear-gradient(180deg, var(--gold-light) 0%, var(--gold) 50%, var(--gold-dark) 100%);
+            -webkit-background-clip: text;
+            background-clip: text;
+            color: transparent;
+            text-shadow: 1px 1px 0px rgba(0,0,0,0.2);
+            letter-spacing: 2px;
+        }
+
+        .rivet {
+            width: 12px;
+            height: 12px;
+            background: radial-gradient(circle at 30% 30%, var(--gold-light), var(--gold-dark));
+            border-radius: 50%;
+            position: absolute;
+            top: 50%;
+            transform: translateY(-50%);
+            box-shadow: 1px 1px 2px rgba(0,0,0,0.3);
+        }
+        .rivet.left { left: 20px; }
+        .rivet.right { right: 20px; }
+
+        /* --- 4. 屏幕区域 --- */
+        .screen-container {
+            margin-top: 20px;
+            width: 300px;
+            background: var(--primary-pink);
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+        }
+
+        .hearts {
+            display: flex;
+            gap: 15px;
+            margin-bottom: 8px;
+        }
+        .heart {
+            width: 15px;
+            height: 15px;
+            background-color: var(--shadow-pink);
+            transform: rotate(45deg);
+            position: relative;
+            box-shadow: inset 1px 1px 2px rgba(0,0,0,0.1);
+            transition: all 0.3s;
+        }
+        .heart::before, .heart::after {
+            content: "";
+            width: 15px;
+            height: 15px;
+            background-color: inherit;
+            border-radius: 50%;
+            position: absolute;
+        }
+        .heart::before { top: -8px; left: 0; }
+        .heart::after { top: 0; left: -8px; }
+        .heart.active {
+            background-color: #ff5e78;
+            box-shadow: 0 0 8px #ff5e78;
+        }
+
+        .screen {
+            width: 280px;
+            height: 160px;
+            background-color: var(--screen-bg);
+            border-radius: 10px;
+            box-shadow: inset 0 0 15px rgba(0,0,0,0.8);
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            padding: 10px;
+            gap: 10px;
+            position: relative;
+            border: 4px solid var(--gold-dark);
+        }
+
+        .screen::after {
+            content: '';
+            position: absolute;
+            top: 0; left: 0; right: 0; height: 50%;
+            background: linear-gradient(180deg, rgba(255,255,255,0.05) 0%, rgba(255,255,255,0) 100%);
+            border-radius: 6px 6px 0 0;
+            pointer-events: none;
+            z-index: 5;
+        }
+
+        /* --- 5. 滚轮 (Reels) --- */
+        .reel-window {
+            width: var(--card-width);
+            height: var(--card-height);
+            background: #2b2b2b;
+            border: 2px solid var(--gold);
+            border-radius: 6px;
+            overflow: hidden;
+            position: relative;
+        }
+
+        .reel-strip {
+            width: 100%;
+            position: absolute;
+            top: 0;
+            left: 0;
+            will-change: transform;
+        }
+
+        .card {
+            width: var(--card-width);
+            height: var(--card-height);
+            display: flex;
+            justify-content: center;
+            align-items: center;
+        }
+        
+        .card img {
+            width: 100%;
+            height: 100%;
+            display: block;
+            /* 关键：让 SVG 看起来像像素画，不模糊 */
+            image-rendering: pixelated; 
+        }
+
+        .blur-fast { filter: blur(3px); }
+
+        .decor-keys {
+            display: flex;
+            gap: 10px;
+            margin-top: 10px;
+        }
+        .d-key {
+            width: 40px;
+            height: 15px;
+            background: var(--primary-pink);
+            box-shadow: 2px 2px 5px rgba(0,0,0,0.1), inset 1px 1px 1px rgba(255,255,255,0.5);
+            border-radius: 4px;
+        }
+
+        /* --- 6. 底部控制与摇杆 --- */
+        .controls {
+            margin-top: auto;
+            margin-bottom: 30px;
+            position: relative;
+            width: 100%;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+        }
+
+        .deco-line {
+            position: absolute;
+            width: 80%;
+            height: 60px;
+            border: 3px solid var(--gold);
+            border-radius: 30px;
+            z-index: 1;
+            box-shadow: 0 2px 0 rgba(0,0,0,0.1);
+        }
+
+        .btn-on {
+            width: 80px;
+            height: 80px;
+            border-radius: 50%;
+            background: radial-gradient(circle at 30% 30%, #f0f0f0, #d9d9d9);
+            border: 4px solid var(--gold);
+            position: relative;
+            z-index: 2;
+            cursor: pointer;
+            box-shadow: 0 8px 10px rgba(0,0,0,0.2);
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            font-weight: 800;
+            color: var(--btn-red);
+            font-size: 24px;
+            transition: transform 0.1s, box-shadow 0.1s;
+        }
+
+        .btn-on:active {
+            transform: scale(0.95);
+            box-shadow: 0 2px 5px rgba(0,0,0,0.2);
+        }
+
+        .lever-wrapper {
+            position: absolute;
+            right: -50px;
+            top: 200px;
+            width: 50px;
+            height: 150px;
+            z-index: 5;
+        }
+
+        .lever-base {
+            width: 30px;
+            height: 60px;
+            background: #333;
+            border-radius: 0 10px 10px 0;
+            position: absolute;
+            left: 0;
+            top: 40px;
+            box-shadow: inset -2px 0 5px rgba(0,0,0,0.5);
+        }
+
+        .lever-stick {
+            width: 10px;
+            height: 100px;
+            background: linear-gradient(90deg, var(--gold-dark), var(--gold-light), var(--gold-dark));
+            position: absolute;
+            left: 10px;
+            bottom: 45px;
+            transform-origin: bottom center;
+            transition: transform 0.5s cubic-bezier(0.5, 0, 0.5, 1);
+            border-radius: 5px;
+        }
+
+        .lever-ball {
+            width: 40px;
+            height: 40px;
+            background: radial-gradient(circle at 30% 30%, #ff9e80, var(--btn-red));
+            border-radius: 50%;
+            position: absolute;
+            top: -30px;
+            left: -15px;
+            box-shadow: 2px 2px 5px rgba(0,0,0,0.3);
+        }
+
+        .pull-down { transform: rotate(180deg) scaleY(0.8) !important; transition: transform 0.3s ease-in !important; }
+        .pull-up { transform: rotate(0deg) !important; transition: transform 0.6s cubic-bezier(0.175, 0.885, 0.32, 1.275) !important; }
+
+        .status-text {
+            position: absolute;
+            bottom: -40px;
+            width: 100%;
+            text-align: center;
+            color: #8a6d6d;
+            font-size: 14px;
+            opacity: 0.8;
+            font-weight: bold;
+        }
+    </style>
+</head>
+<body>
+
+    <div class="machine-body">
+        <div class="header">
+            <div class="rivet left"></div>
+            <h1 class="title">TAROT<br>STORE</h1>
+            <div class="rivet right"></div>
+        </div>
+
+        <div class="screen-container">
+            <div class="hearts">
+                <div class="heart"></div>
+                <div class="heart"></div>
+                <div class="heart"></div>
+                <div class="heart"></div>
+                <div class="heart"></div>
+            </div>
+            
+            <div class="screen">
+                <div class="reel-window">
+                    <div class="reel-strip" id="reel1"></div>
+                </div>
+                <div class="reel-window">
+                    <div class="reel-strip" id="reel2"></div>
+                </div>
+                <div class="reel-window">
+                    <div class="reel-strip" id="reel3"></div>
+                </div>
+            </div>
+
+            <div class="decor-keys">
+                <div class="d-key"></div>
+                <div class="d-key"></div>
+                <div class="d-key"></div>
+                <div class="d-key"></div>
+            </div>
+        </div>
+
+        <div class="controls">
+            <div class="deco-line"></div>
+            <button class="btn-on" id="btnOn">ON</button>
+        </div>
+
+        <div class="lever-wrapper" id="leverWrapper">
+            <div class="lever-base"></div>
+            <div class="lever-stick" id="leverStick">
+                <div class="lever-ball"></div>
+            </div>
+        </div>
+    </div>
+
+    <div class="status-text">Hello Kitty Pixel Tarot</div>
+
+    <script>
+        // --- 1. 塔罗数据定义 ---
+        const colors = {
+            major: "#BFAEE3",     // 紫色系 (参考图: The Star/Moon)
+            wands: "#E0FFFF",     // 蓝色系 (参考图: Magician 背景有点像)
+            cups: "#FFC0CB",      // 粉色系 (参考图: Magician 主色)
+            swords: "#F0FFF0",    // 绿色系
+            pentacles: "#FFFACD", // 黄色系 (参考图: The Devil)
+            border: "#FF99CC"     // 统一的深粉色花纹边框
+        };
+
+        const majorArcana = [
+            "愚人", "魔术师", "女祭司", "女皇", "皇帝", "教皇", "恋人", "战车", "力量", "隐士", 
+            "命运之轮", "正义", "倒吊人", "死神", "节制", "恶魔", "高塔", "星星", "月亮", "太阳", "审判", "世界"
+        ];
+        const suits = [
+            { name: "权杖", type: "wands", bg: colors.wands },
+            { name: "圣杯", type: "cups", bg: colors.cups },
+            { name: "宝剑", type: "swords", bg: colors.swords },
+            { name: "星币", type: "pentacles", bg: colors.pentacles }
+        ];
+        const ranks = ["首牌", "2", "3", "4", "5", "6", "7", "8", "9", "10", "侍从", "骑士", "王后", "国王"];
+
+        let tarotDeck = [];
+
+        // 构建大阿卡纳
+        majorArcana.forEach(name => {
+            tarotDeck.push({ name: name, type: "major", bg: colors.major });
+        });
+        // 构建小阿卡纳
+        suits.forEach(suit => {
+            ranks.forEach(rank => {
+                tarotDeck.push({ name: suit.name + rank, type: suit.type, bg: suit.bg });
+            });
+        });
+
+        const CARD_WIDTH = 80;
+        const CARD_HEIGHT = 140;
+
+        // --- 2. Hello Kitty 像素画生成器 (核心) ---
+        function generateKittyCard(card) {
+            // 背景
+            let svgContent = `<rect x="0" y="0" width="${CARD_WIDTH}" height="${CARD_HEIGHT}" fill="${card.bg}" />`;
+
+            // --- 装饰性背景 (模仿参考图) ---
+            if (card.type === 'major') {
+                // 星星点点背景 (参考 The Star)
+                svgContent += `
+                    <circle cx="10" cy="20" r="1.5" fill="white" opacity="0.8"/>
+                    <circle cx="70" cy="15" r="1.5" fill="white" opacity="0.8"/>
+                    <circle cx="20" cy="100" r="1" fill="white" opacity="0.6"/>
+                    <text x="60" y="40" font-size="10" fill="yellow">✦</text>
+                    <text x="10" y="80" font-size="8" fill="yellow">✦</text>
+                `;
+            } else if (card.type === 'pentacles' || card.type === 'cups') {
+                // 小圆点背景
+                 svgContent += `<pattern id="p${card.type}" width="10" height="10" patternUnits="userSpaceOnUse"><circle cx="2" cy="2" r="1" fill="white" opacity="0.5"/></pattern><rect width="100%" height="100%" fill="url(#p${card.type})" />`;
+            }
+
+            // --- 道具渲染 (Kitty 手里拿什么) ---
+            // 根据花色决定道具，放在身体后面或前面
+            let propIcon = '';
+            if (card.type === 'wands') propIcon = '🪄'; // 魔杖
+            else if (card.type === 'cups') propIcon = '☕'; // 茶杯
+            else if (card.type === 'pentacles') propIcon = '🍎'; // 苹果 (参考图里的苹果)
+            else if (card.type === 'swords') propIcon = '🗡️'; 
+            else if (card.name === '星星') propIcon = '⭐';
+            else if (card.name === '月亮') propIcon = '🌙';
+            else if (card.name === '女祭司') propIcon = '📖'; // 书
+            else propIcon = '🎀'; // 默认蝴蝶结
+
+            // --- 绘制 Hello Kitty (像素风格构建) ---
+            const cx = CARD_WIDTH / 2;
+            const cy = CARD_HEIGHT / 2 - 10;
+            const strokeColor = "#4A3B3B"; // 深褐色线条
+
+            // 1. 身体 (简单梯形)
+            // 根据参考图，衣服颜色通常是红/粉/蓝
+            let dressColor = "#FF3366"; // 经典红
+            if (card.type === 'major') dressColor = "#9966CC"; // 紫色裙子
+            if (card.type === 'wands') dressColor = "#4682B4"; // 蓝色裙子
+
+            svgContent += `<path d="M${cx-12} ${cy+15} L${cx+12} ${cy+15} L${cx+16} ${cy+35} L${cx-16} ${cy+35} Z" fill="${dressColor}" stroke="${strokeColor}" stroke-width="2"/>`;
+
+            // 2. 头 (白色椭圆，略扁)
+            svgContent += `<ellipse cx="${cx}" cy="${cy}" rx="22" ry="16" fill="white" stroke="${strokeColor}" stroke-width="2"/>`;
+
+            // 3. 耳朵 (两个白色三角形)
+            svgContent += `<path d="M${cx-18} ${cy-10} L${cx-22} ${cy-18} L${cx-8} ${cy-14} Z" fill="white" stroke="${strokeColor}" stroke-width="2" stroke-linejoin="round"/>`; // 左耳
+            svgContent += `<path d="M${cx+18} ${cy-10} L${cx+22} ${cy-18} L${cx+8} ${cy-14} Z" fill="white" stroke="${strokeColor}" stroke-width="2" stroke-linejoin="round"/>`; // 右耳
+            // 重新盖住耳朵底部的线条，让头和耳朵连起来
+            svgContent += `<path d="M${cx-17} ${cy-11} Q${cx} ${cy-16} ${cx+17} ${cy-11}" fill="white" stroke="none"/>`; 
+
+            // 4. 蝴蝶结 (左耳上，经典红色)
+            svgContent += `
+                <circle cx="${cx+14}" cy="${cy-14}" r="3" fill="#FF0000" stroke="${strokeColor}" stroke-width="1.5"/>
+                <path d="M${cx+14} ${cy-14} Q${cx+8} ${cy-20} ${cx+6} ${cy-12} Q${cx+10} ${cy-10} ${cx+14} ${cy-14}" fill="#FF0000" stroke="${strokeColor}" stroke-width="1.5"/>
+                <path d="M${cx+14} ${cy-14} Q${cx+20} ${cy-20} ${cx+22} ${cy-12} Q${cx+18} ${cy-10} ${cx+14} ${cy-14}" fill="#FF0000" stroke="${strokeColor}" stroke-width="1.5"/>
+            `;
+
+            // 5. 表情 (黑眼睛，黄鼻子，胡须)
+            // 眼睛
+            svgContent += `<ellipse cx="${cx-8}" cy="${cy+2}" rx="1.5" ry="2.5" fill="#333"/>`;
+            svgContent += `<ellipse cx="${cx+8}" cy="${cy+2}" rx="1.5" ry="2.5" fill="#333"/>`;
+            // 鼻子
+            svgContent += `<ellipse cx="${cx}" cy="${cy+6}" rx="2.5" ry="1.5" fill="#FFCC00" stroke="${strokeColor}" stroke-width="1"/>`;
+            // 胡须 (左右各三根)
+            svgContent += `
+                <line x1="${cx-24}" y1="${cy-2}" x2="${cx-16}" y2="${cy}" stroke="${strokeColor}" stroke-width="1.5" stroke-linecap="round"/>
+                <line x1="${cx-24}" y1="${cy+4}" x2="${cx-16}" y2="${cy+4}" stroke="${strokeColor}" stroke-width="1.5" stroke-linecap="round"/>
+                <line x1="${cx-24}" y1="${cy+10}" x2="${cx-16}" y2="${cy+8}" stroke="${strokeColor}" stroke-width="1.5" stroke-linecap="round"/>
+                
+                <line x1="${cx+24}" y1="${cy-2}" x2="${cx+16}" y2="${cy}" stroke="${strokeColor}" stroke-width="1.5" stroke-linecap="round"/>
+                <line x1="${cx+24}" y1="${cy+4}" x2="${cx+16}" y2="${cy+4}" stroke="${strokeColor}" stroke-width="1.5" stroke-linecap="round"/>
+                <line x1="${cx+24}" y1="${cy+10}" x2="${cx+16}" y2="${cy+8}" stroke="${strokeColor}" stroke-width="1.5" stroke-linecap="round"/>
+            `;
+
+            // 6. 手和道具
+            // 小圆手
+            svgContent += `<circle cx="${cx-14}" cy="${cy+20}" r="4" fill="white" stroke="${strokeColor}" stroke-width="1.5"/>`;
+            svgContent += `<circle cx="${cx+14}" cy="${cy+20}" r="4" fill="white" stroke="${strokeColor}" stroke-width="1.5"/>`;
+            
+            // 放置道具 Emoji (稍微大一点)
+            svgContent += `<text x="${cx+12}" y="${cy+15}" font-size="16">${propIcon}</text>`;
+
+
+            // --- 边框 (模仿参考图的像素花纹边框) ---
+            // 上下边框
+            svgContent += `
+                <path d="M5 5 L${CARD_WIDTH-5} 5" stroke="#FF99CC" stroke-width="4" stroke-dasharray="2,2"/>
+                <path d="M5 ${CARD_HEIGHT-5} L${CARD_WIDTH-5} ${CARD_HEIGHT-5}" stroke="#FF99CC" stroke-width="4" stroke-dasharray="2,2"/>
+                <path d="M5 5 L5 ${CARD_HEIGHT-5}" stroke="#FF99CC" stroke-width="4" stroke-dasharray="2,2"/>
+                <path d="M${CARD_WIDTH-5} 5 L${CARD_WIDTH-5} ${CARD_HEIGHT-5}" stroke="#FF99CC" stroke-width="4" stroke-dasharray="2,2"/>
+            `;
+            
+            // 角落装饰 (像素花)
+            const cornerFlower = (x, y) => `
+                <rect x="${x}" y="${y}" width="6" height="6" fill="#FF69B4"/>
+                <rect x="${x+1}" y="${y+1}" width="4" height="4" fill="#FFFF00"/>
+            `;
+            svgContent += cornerFlower(2, 2);
+            svgContent += cornerFlower(CARD_WIDTH-8, 2);
+            svgContent += cornerFlower(2, CARD_HEIGHT-8);
+            svgContent += cornerFlower(CARD_WIDTH-8, CARD_HEIGHT-8);
+
+            // --- 底部文字框 (参考图中的卷轴样式) ---
+            svgContent += `
+                <rect x="10" y="${CARD_HEIGHT-22}" width="${CARD_WIDTH-20}" height="16" fill="#FFF8DC" stroke="#FF99CC" stroke-width="2" rx="4"/>
+                <text x="50%" y="${CARD_HEIGHT-13}" dominant-baseline="middle" text-anchor="middle" font-size="10" font-family="'Courier New', monospace" font-weight="bold" fill="#FF69B4" style="text-transform:uppercase;">${card.name}</text>
+            `;
+
+            const svgString = `<svg xmlns="http://www.w3.org/2000/svg" width="${CARD_WIDTH}" height="${CARD_HEIGHT}">${svgContent}</svg>`;
+            return "data:image/svg+xml;base64," + btoa(unescape(encodeURIComponent(svgString)));
+        }
+
+        // --- 3. 音效 (保持不变) ---
+        const audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+        function playSound(type) {
+            if (audioCtx.state === 'suspended') audioCtx.resume();
+            const osc = audioCtx.createOscillator();
+            const gainNode = audioCtx.createGain();
+            osc.connect(gainNode);
+            gainNode.connect(audioCtx.destination);
+            const now = audioCtx.currentTime;
+
+            if (type === 'click') {
+                osc.type = 'triangle'; 
+                osc.frequency.setValueAtTime(500, now);
+                osc.frequency.exponentialRampToValueAtTime(100, now + 0.1);
+                gainNode.gain.setValueAtTime(0.1, now);
+                gainNode.gain.exponentialRampToValueAtTime(0.01, now + 0.1);
+                osc.start(now);
+                osc.stop(now + 0.1);
+            } else if (type === 'lever') {
+                osc.type = 'sawtooth';
+                osc.frequency.setValueAtTime(200, now);
+                osc.frequency.linearRampToValueAtTime(400, now + 0.2);
+                gainNode.gain.setValueAtTime(0.2, now);
+                gainNode.gain.linearRampToValueAtTime(0.01, now + 0.2);
+                osc.start(now);
+                osc.stop(now + 0.2);
+            } else if (type === 'spin') {
+                osc.type = 'square';
+                osc.frequency.setValueAtTime(150, now);
+                gainNode.gain.setValueAtTime(0.05, now);
+                osc.start(now);
+                return { osc, gainNode };
+            } else if (type === 'stop') {
+                osc.type = 'triangle';
+                osc.frequency.setValueAtTime(400, now);
+                osc.frequency.exponentialRampToValueAtTime(100, now + 0.2);
+                gainNode.gain.setValueAtTime(0.3, now);
+                gainNode.gain.exponentialRampToValueAtTime(0.01, now + 0.2);
+                osc.start(now);
+                osc.stop(now + 0.2);
+            }
+        }
+
+        // --- 4. 初始化 ---
+        function createReelContent(elementId) {
+            const strip = document.getElementById(elementId);
+            let html = '';
+            // 复制3份以循环
+            const displayList = [...tarotDeck, ...tarotDeck, ...tarotDeck]; 
+            
+            displayList.forEach((card) => {
+                const imgSrc = generateKittyCard(card);
+                html += `<div class="card"><img src="${imgSrc}" alt="${card.name}"></div>`;
+            });
+            strip.innerHTML = html;
+        }
+
+        createReelContent('reel1');
+        createReelContent('reel2');
+        createReelContent('reel3');
+
+        // --- 5. 游戏逻辑 ---
+        const btnOn = document.getElementById('btnOn');
+        const leverStick = document.getElementById('leverStick');
+        const reels = [document.getElementById('reel1'), document.getElementById('reel2'), document.getElementById('reel3')];
+        const hearts = document.querySelectorAll('.heart');
+        
+        let isPoweredOn = false;
+        let isSpinning = false;
+        let spinSoundObj = null;
+
+        // CSS 动画注入
+        const styleSheet = document.createElement("style");
+        styleSheet.innerText = `
+            @keyframes spinReel {
+                0% { transform: translateY(0); }
+                100% { transform: translateY(-${(tarotDeck.length * 3) * CARD_HEIGHT * 0.66}px); } 
+            }
+        `;
+        document.head.appendChild(styleSheet);
+
+        btnOn.addEventListener('click', () => {
+            if (isSpinning) return;
+            playSound('click');
+            isPoweredOn = true;
+            hearts.forEach((h, i) => {
+                setTimeout(() => h.classList.add('active'), i * 150);
+            });
+            startInfiniteSpin();
+        });
+
+        function startInfiniteSpin() {
+            isSpinning = true;
+            if(spinSoundObj) spinSoundObj.osc.stop();
+            spinSoundObj = playSound('spin');
+
+            reels.forEach((reel, i) => {
+                reel.style.transition = 'none';
+                reel.style.animation = `spinReel ${0.4 + Math.random()*0.2}s linear infinite`;
+                reel.parentElement.classList.add('blur-fast');
+            });
+
+            leverStick.style.cursor = 'pointer';
+            leverStick.addEventListener('click', pullLever);
+        }
+
+        function pullLever() {
+            if (!isSpinning) return;
+            leverStick.removeEventListener('click', pullLever);
+            leverStick.style.cursor = 'default';
+
+            playSound('lever');
+
+            leverStick.classList.add('pull-down');
+            setTimeout(() => {
+                leverStick.classList.remove('pull-down');
+                leverStick.classList.add('pull-up');
+                setTimeout(() => leverStick.classList.remove('pull-up'), 600);
+            }, 300);
+
+            stopSequence();
+        }
+
+        function stopSequence() {
+            const results = [
+                Math.floor(Math.random() * tarotDeck.length),
+                Math.floor(Math.random() * tarotDeck.length),
+                Math.floor(Math.random() * tarotDeck.length)
+            ];
+
+            while(results[1] === results[0]) results[1] = Math.floor(Math.random() * tarotDeck.length);
+            
+            stopReel(0, results[0], 500);
+            stopReel(1, results[1], 1200);
+            stopReel(2, results[2], 1900);
+        }
+
+        function stopReel(reelIndex, cardIndex, delay) {
+            setTimeout(() => {
+                const reel = reels[reelIndex];
+                reel.style.animation = 'none';
+                reel.parentElement.classList.remove('blur-fast');
+                playSound('stop');
+
+                const targetIndex = cardIndex + tarotDeck.length; 
+                const finalPosition = -(targetIndex * CARD_HEIGHT);
+                
+                reel.style.transition = 'transform 0.6s cubic-bezier(0.34, 1.56, 0.64, 1)'; 
+                reel.style.transform = `translateY(${finalPosition}px)`;
+
+                if (reelIndex === 2) {
+                    if(spinSoundObj) {
+                        spinSoundObj.osc.stop();
+                        spinSoundObj = null;
+                    }
+                    isSpinning = false;
+                    isPoweredOn = false;
+                    hearts.forEach((h) => h.classList.remove('active'));
+                }
+            }, delay);
+        }
+    </script>
+</body>
+</html>
